@@ -102,20 +102,22 @@ function shift(channel: Channel, x: number, y: number, seam: Seam): Point {
     case "eyeWideRight":
       return [0, side ? (y - 352) * 0.4 * eyelid : 0];
     case "gazeHorizontal":
-      return [17 * influence(x - eyeX, 38) * influence(y - 351, 22), 0];
-    case "gazeVertical":
-      return [0, 13 * influence(x - eyeX, 37) * influence(y - 350, 25)];
-    case "headHorizontal": {
-      const head =
-        influence(Math.max(0, Math.abs(x - 773) - 94), 233) *
-        influence(Math.max(0, Math.abs(y - 331) - 205), 212);
-      return [(33 + (y - 365) * 0.045) * head, (x - 773) * 0.046 * head];
+    case "gazeVertical": {
+      // 虹彩付近を同じ量だけ移動し、まぶたの外側で変位を減らす。
+      const eye =
+        influence(Math.max(0, Math.abs(x - eyeX) - 12), 30) *
+        influence(Math.max(0, Math.abs(y - 352) - 13), 21);
+      return channel === "gazeHorizontal" ? [9 * eye, 0] : [0, 6 * eye];
     }
+    case "headHorizontal":
     case "headVertical": {
+      // 顔の内側は首元を中心に一緒に傾け、髪の外側と背景の間で変位を減らす。
       const head =
-        influence(Math.max(0, Math.abs(x - 773) - 94), 233) *
-        influence(Math.max(0, Math.abs(y - 331) - 205), 212);
-      return [0, (22 + (y - 365) * 0.04) * head];
+        influence(Math.max(0, Math.abs(x - 773) - 175), 145) *
+        influence(Math.max(0, Math.abs(y - 380) - 245), 185);
+      return channel === "headHorizontal"
+        ? [(625 - y) * 0.052 * head, (x - 773) * 0.052 * head]
+        : [0, 14 * head];
     }
     case "cheekSquintLeft":
     case "cheekSquintRight": {

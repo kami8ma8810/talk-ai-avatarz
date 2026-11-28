@@ -37,8 +37,8 @@ test("瞳を同じ方向へ動かし、顔の向きは背景を固定して変�
   const head = morphs[portraitChannels.indexOf("headHorizontal")];
   const nearIris = (x: number) =>
     vertices.findIndex(([px, py]) => px === x && py === 352);
-  assert.ok(eye[nearIris(690)][0] > 12);
-  assert.ok(eye[nearIris(843)][0] > 12);
+  assert.ok(eye[nearIris(690)][0] > 7);
+  assert.ok(eye[nearIris(843)][0] > 7);
   assert.equal(
     eye[vertices.findIndex(([x, y]) => x === 773 && y === 452)][0],
     0,
@@ -108,4 +108,49 @@ test("まばたきと斜めの視線を重ねても顔メッシュの三角形�
       }
     }
   }
+});
+
+test("顔をそらしても目・鼻・顎の間隔を保つ", () => {
+  const { vertices, morphs } = buildPortraitMesh();
+  const horizontal = morphs[portraitChannels.indexOf("headHorizontal")];
+  const vertical = morphs[portraitChannels.indexOf("headVertical")];
+  const indices = [
+    [650, 352],
+    [902, 352],
+    [630, 452],
+    [930, 452],
+    [773, 315],
+    [773, 591],
+  ].map(([x, y]) => vertices.findIndex(([vx, vy]) => vx === x && vy === y));
+  for (const direction of [-1, 1]) {
+    for (let i = 0; i < indices.length; i += 2) {
+      const [a, b] = indices.slice(i, i + 2);
+      const [ax, ay] = vertices[a];
+      const [bx, by] = vertices[b];
+      const neutral = Math.hypot(ax - bx, ay - by);
+      const turned = Math.hypot(
+        ax - bx + direction * (horizontal[a][0] - horizontal[b][0]) * 0.54,
+        ay -
+          by +
+          direction *
+            ((horizontal[a][1] - horizontal[b][1]) * 0.54 +
+              (vertical[a][1] - vertical[b][1]) * 0.34),
+      );
+      assert.ok(Math.abs(turned - neutral) < neutral * 0.002);
+    }
+  }
+});
+
+test("視線を斜めに外しても虹彩付近のテクスチャが伸び縮みしない", () => {
+  const { vertices, morphs } = buildPortraitMesh();
+  const horizontal = morphs[portraitChannels.indexOf("gazeHorizontal")];
+  const vertical = morphs[portraitChannels.indexOf("gazeVertical")];
+  const upper = vertices.findIndex(([x, y]) => x === 690 && y === 340);
+  const lower = vertices.findIndex(([x, y]) => x === 690 && y === 364);
+  const height = vertices[lower][1] - vertices[upper][1];
+  const movedHeight = Math.hypot(
+    (horizontal[lower][0] - horizontal[upper][0]) * 0.92,
+    height + (vertical[lower][1] - vertical[upper][1]) * 0.65,
+  );
+  assert.ok(Math.abs(movedHeight - height) < height * 0.02);
 });
