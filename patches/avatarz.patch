@@ -1,0 +1,37 @@
+--- a/src/render/glb.ts
++++ b/src/render/glb.ts
+@@ -33,0 +34,7 @@
++/** Framing for full-body exports, expressed as fractions of model height. */
++export interface GlbPortrait {
++  focusFromTop: number;
++  viewHeight: number;
++  neckFromTop: number;
++}
++
+@@ -103 +110 @@
+-  async setAvatar(url: string): Promise<void> {
++  async setAvatar(url: string, portrait?: GlbPortrait): Promise<void> {
+@@ -129 +136 @@
+-    const neck = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y + size.y * 0.3, box.min.z + size.z * 0.45);
++    const neck = new THREE.Vector3((box.min.x + box.max.x) / 2, portrait ? box.max.y - size.y * portrait.neckFromTop : box.min.y + size.y * 0.3, box.min.z + size.z * 0.45);
+@@ -134 +141 @@
+-    this.frameCamera(box);
++    this.frameCamera(box, portrait);
+@@ -138 +145 @@
+-  private frameCamera(box: THREE.Box3): void {
++  private frameCamera(box: THREE.Box3, portrait?: GlbPortrait): void {
+@@ -142,2 +149,2 @@
+-    const target = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y - headH * 0.52, (box.min.z + box.max.z) / 2);
+-    const viewH = headH / this.opts.headFill;
++    const target = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y - (portrait ? size.y * portrait.focusFromTop : headH * 0.52), (box.min.z + box.max.z) / 2);
++    const viewH = portrait ? size.y * portrait.viewHeight : headH / this.opts.headFill;
+@@ -145 +152 @@
+-    this.camera.position.set(target.x, target.y + headH * 0.04, target.z + dist + size.z * 0.5);
++    this.camera.position.set(target.x, portrait ? target.y : target.y + headH * 0.04, target.z + dist + size.z * 0.5);
+--- a/src/extract/wav2arkit.ts
++++ b/src/extract/wav2arkit.ts
+@@ -202 +202,3 @@
+-    try { hasData = (await fetch(base + file + '.data', { method: 'HEAD' })).ok; } catch { /* no data file */ }
++    if (file !== 'wav2arkit_int8.onnx') {
++      try { hasData = (await fetch(base + file + '.data', { method: 'HEAD' })).ok; } catch { /* no data file */ }
++    }

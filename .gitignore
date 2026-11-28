@@ -1,0 +1,8 @@
+node_modules/
+.deps/
+dist/
+public/runtime/
+test-results/
+*.glb
+*.onnx
+*.onnx.data
