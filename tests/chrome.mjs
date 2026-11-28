@@ -4,7 +4,19 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { portraitChannels } from "../src/portrait-mesh.ts";
+const glb = await readFile(
+  new URL("../public/avatars/japanese-woman.glb", import.meta.url),
+);
+const asset = JSON.parse(
+  glb.subarray(20, 20 + glb.readUInt32LE(12)).toString(),
+);
+const channelLayouts = asset.meshes
+  .map((mesh) => mesh.extras?.targetNames ?? [])
+  .filter(
+    (names, i, all) =>
+      names.length &&
+      all.findIndex((entry) => entry.length === names.length) === i,
+  );
 
 const base = process.env.APP_URL ?? "http://127.0.0.1:4178";
 const fixture = await mkdtemp(join(tmpdir(), "talk-ai-avatarz-test-"));
@@ -49,14 +61,12 @@ try {
   });
 
   const app = await context.newPage();
-  const motionChannels = [
-    "jawOpen",
-    "eyeBlinkLeft",
-    "gazeHorizontal",
-    "headHorizontal",
-  ];
+
   await app.addInitScript(
-    (channels) => {
+    (layouts) => {
+      const channelsBySize = new Map(
+        layouts.map(({ size, channels }) => [size, channels]),
+      );
       const getDisplayMedia = navigator.mediaDevices.getDisplayMedia.bind(
         navigator.mediaDevices,
       );
@@ -81,7 +91,7 @@ try {
       };
       gl.uniform1fv = function (location, data, ...rest) {
         if (location && morphLocations.has(location)) {
-          for (const [name, index] of channels) {
+          for (const [name, index] of channelsBySize.get(data.length) ?? []) {
             const value = Math.abs(data[index] ?? 0);
             window.motion[name] = value;
           }
@@ -91,7 +101,17 @@ try {
         setFloats.call(this, location, data, ...rest);
       };
     },
-    motionChannels.map((name) => [name, portraitChannels.indexOf(name)]),
+    channelLayouts.map((names) => ({
+      size: names.length,
+      channels: [
+        "jawOpen",
+        "eyeBlinkLeft",
+        "eyeLookOutLeft",
+        "eyeLookOutRight",
+      ].flatMap((name) =>
+        names.includes(name) ? [[name, names.indexOf(name)]] : [],
+      ),
+    })),
   );
   app.on("pageerror", (error) => errors.push(error.message));
   app.on("console", (message) => {
@@ -121,17 +141,24 @@ try {
   await app.getByRole("button", { name: "思考", exact: true }).click();
   await app.waitForFunction(
     () =>
-      window.motion.gazeHorizontal > 0.45 &&
-      window.motion.headHorizontal > 0.2 &&
-      window.blinked,
+      Math.max(
+        window.motion.eyeLookOutLeft ?? 0,
+        window.motion.eyeLookOutRight ?? 0,
+      ) > 0.22,
     undefined,
     { timeout: 9000 },
   );
-  if (process.env.THINKING_SCREENSHOT)
+  if (process.env.THINKING_SCREENSHOT) {
+    // 視線に続いて首が回る最新の姿勢を撮る。
+    await app.waitForTimeout(350);
     await app.screenshot({
       path: process.env.THINKING_SCREENSHOT,
       fullPage: true,
     });
+  }
+  await app.waitForFunction(() => window.blinked, undefined, {
+    timeout: 9000,
+  });
   await app.getByRole("button", { name: "自動", exact: true }).click();
   await app.locator("#scenario").selectOption({ index: 1 });
   await app.getByRole("button", { name: "プロンプトをコピー" }).click();
@@ -215,7 +242,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    `Chrome ${browser.version()}: 日本人女性アバター表示、別タブ音声、Wav2ARKit の顎の変形、視線・顔の動き・まばたき、3 状態、共有終了と再接続を確認`,
+    `Chrome ${browser.version()}: 日本人女性アバター表示、別タブ音声、Wav2ARKit の顎の変形、眼球の視線・まばたき、3 状態、共有終了と再接続を確認`,
   );
 } finally {
   await browser?.close();

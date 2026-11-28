@@ -1,4 +1,5 @@
 import { createFrame, type Renderer } from "@avatarz/types";
+import { createAvatarGaze } from "./avatar-gaze";
 import { verifyAvatarFile } from "./avatar-file";
 import { ConversationState, type ConversationMode } from "./conversation";
 import { scenarios } from "./scenarios";
@@ -114,16 +115,15 @@ async function loadAvatar(file?: File): Promise<void> {
       "aria-label",
       file ? "選択したアバター" : "正面を向いた日本人女性のアバター",
     );
-    if (file) {
-      const { GlbRenderer } = await import("@avatarz/render/glb");
-      candidate = new GlbRenderer({ pixelRatioCap: 1.5 });
-    } else {
-      const { PortraitRenderer } = await import("./portrait-renderer");
-      candidate = new PortraitRenderer();
-    }
+    const { GlbRenderer } = await import("@avatarz/render/glb");
+    candidate = new GlbRenderer({
+      headFill: file ? 0.55 : 0.68,
+      pixelRatioCap: 1.5,
+      conversationMotion: createAvatarGaze(),
+    });
     candidate.mount(canvas);
     await candidate.setAvatar(
-      fileUrl ?? `${import.meta.env.BASE_URL}avatars/japanese-woman.jpg`,
+      fileUrl ?? `${import.meta.env.BASE_URL}avatars/japanese-woman.glb`,
     );
     candidate.setState(displayedState);
     renderer?.dispose();

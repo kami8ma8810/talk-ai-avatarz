@@ -6,3 +6,4 @@ test-results/
 *.glb
 *.onnx
 *.onnx.data
+!public/avatars/japanese-woman.glb
