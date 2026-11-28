@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { portraitChannels } from "../src/portrait-mesh.ts";
 
 const base = process.env.APP_URL ?? "http://127.0.0.1:4178";
 const fixture = await mkdtemp(join(tmpdir(), "talk-ai-avatarz-test-"));
@@ -36,7 +37,7 @@ try {
   await source.route(`${base}/test-audio-source`, (route) =>
     route.fulfill({
       contentType: "text/html",
-      body: `<!doctype html><link rel="icon" href="data:,"><title>${title}</title><audio controls src="/test-speech.wav"></audio>`,
+      body: `<!doctype html><link rel="icon" href="data:,"><title>${title}</title><style>@keyframes shift {to {opacity:.25}} audio {animation: shift 1s alternate infinite}</style><audio controls src="/test-speech.wav"></audio>`,
     }),
   );
   await source.route(`${base}/test-speech.wav`, (route) =>
@@ -48,37 +49,50 @@ try {
   });
 
   const app = await context.newPage();
-  await app.addInitScript(() => {
-    const getDisplayMedia = navigator.mediaDevices.getDisplayMedia.bind(
-      navigator.mediaDevices,
-    );
-    navigator.mediaDevices.getDisplayMedia = async (options) => {
-      try {
-        return await getDisplayMedia(options);
-      } catch (error) {
-        window.captureError = `${error.name}: ${error.message}`;
-        throw error;
-      }
-    };
-    const gl = WebGL2RenderingContext.prototype;
-    const getLocation = gl.getUniformLocation;
-    const setFloats = gl.uniform1fv;
-    const morphLocations = new WeakSet();
-    const jawIndex = 0; // 既定の肖像メッシュの最初の変形チャンネル。
-    window.maxJaw = 0;
-    gl.getUniformLocation = function (program, name) {
-      const location = getLocation.call(this, program, name);
-      if (location && name.startsWith("morphTargetInfluences"))
-        morphLocations.add(location);
-      return location;
-    };
-    gl.uniform1fv = function (location, data, ...rest) {
-      if (location && morphLocations.has(location)) {
-        window.maxJaw = Math.max(window.maxJaw, data[jawIndex] ?? 0);
-      }
-      setFloats.call(this, location, data, ...rest);
-    };
-  });
+  const motionChannels = [
+    "jawOpen",
+    "eyeBlinkLeft",
+    "gazeHorizontal",
+    "headHorizontal",
+  ];
+  await app.addInitScript(
+    (channels) => {
+      const getDisplayMedia = navigator.mediaDevices.getDisplayMedia.bind(
+        navigator.mediaDevices,
+      );
+      navigator.mediaDevices.getDisplayMedia = async (options) => {
+        try {
+          return await getDisplayMedia(options);
+        } catch (error) {
+          window.captureError = `${error.name}: ${error.message}`;
+          throw error;
+        }
+      };
+      const gl = WebGL2RenderingContext.prototype;
+      const getLocation = gl.getUniformLocation;
+      const setFloats = gl.uniform1fv;
+      const morphLocations = new WeakSet();
+      window.motion = {};
+      gl.getUniformLocation = function (program, name) {
+        const location = getLocation.call(this, program, name);
+        if (location && name.startsWith("morphTargetInfluences"))
+          morphLocations.add(location);
+        return location;
+      };
+      gl.uniform1fv = function (location, data, ...rest) {
+        if (location && morphLocations.has(location)) {
+          for (const [name, index] of channels) {
+            const value = Math.abs(data[index] ?? 0);
+            window.motion[name] = value;
+          }
+          window.blinked ||= window.motion.eyeBlinkLeft > 0.5;
+          window.openedJaw ||= window.motion.jawOpen > 0.08;
+        }
+        setFloats.call(this, location, data, ...rest);
+      };
+    },
+    motionChannels.map((name) => [name, portraitChannels.indexOf(name)]),
+  );
   app.on("pageerror", (error) => errors.push(error.message));
   app.on("console", (message) => {
     if (message.type() === "error")
@@ -104,6 +118,21 @@ try {
   await app
     .getByRole("img", { name: "正面を向いた日本人女性のアバター" })
     .waitFor();
+  await app.getByRole("button", { name: "思考", exact: true }).click();
+  await app.waitForFunction(
+    () =>
+      window.motion.gazeHorizontal > 0.45 &&
+      window.motion.headHorizontal > 0.2 &&
+      window.blinked,
+    undefined,
+    { timeout: 9000 },
+  );
+  if (process.env.THINKING_SCREENSHOT)
+    await app.screenshot({
+      path: process.env.THINKING_SCREENSHOT,
+      fullPage: true,
+    });
+  await app.getByRole("button", { name: "自動", exact: true }).click();
   await app.locator("#scenario").selectOption({ index: 1 });
   await app.getByRole("button", { name: "プロンプトをコピー" }).click();
   assert.match(
@@ -144,14 +173,14 @@ try {
   await app.getByRole("button", { name: "思考", exact: true }).click();
   await app.locator('#state[data-state="thinking"]').waitFor();
   await app.evaluate(() => {
-    window.maxJaw = 0;
+    window.openedJaw = false;
   });
   await source.evaluate(() => document.querySelector("audio").play());
   await app.bringToFront();
   await app
     .locator('#state[data-state="speaking"]')
     .waitFor({ timeout: 12000 });
-  await app.waitForFunction(() => window.maxJaw > 0.08, undefined, {
+  await app.waitForFunction(() => window.openedJaw, undefined, {
     timeout: 12000,
   });
   if (process.env.SPEAKING_SCREENSHOT)
@@ -186,7 +215,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    `Chrome ${browser.version()}: 日本人女性アバター表示、別タブ音声、Wav2ARKit の顎の変形、3 状態、共有終了と再接続を確認`,
+    `Chrome ${browser.version()}: 日本人女性アバター表示、別タブ音声、Wav2ARKit の顎の変形、視線・顔の動き・まばたき、3 状態、共有終了と再接続を確認`,
   );
 } finally {
   await browser?.close();

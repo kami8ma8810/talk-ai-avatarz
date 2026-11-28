@@ -18,6 +18,7 @@ import {
   TextureLoader,
   WebGLRenderer,
 } from "three";
+import { PortraitGaze } from "./portrait-gaze";
 import {
   buildMouthInterior,
   buildPortraitMesh,
@@ -57,6 +58,7 @@ function createGeometry(
 export class PortraitRenderer implements Renderer {
   readonly name = "portrait";
   private readonly life = new Life();
+  private readonly gaze = new PortraitGaze();
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera(0, 1, 1, 0, 0.1, 12);
   private readonly meshes: PortraitMesh[] = [];
@@ -122,10 +124,31 @@ export class PortraitRenderer implements Renderer {
     const { canvas, webgl } = this;
     if (!canvas || !webgl) return;
     this.life.frame(frame, dt);
+    this.gaze.update(this.life.state, this.life.t);
+    const { eyeX, eyeY, headX, headY } = this.gaze.pose;
+    const eyesOpen =
+      1 -
+      Math.max(
+        this.life.weights.eyeBlinkLeft ?? 0,
+        this.life.weights.eyeBlinkRight ?? 0,
+      );
+    const weights = this.life.weights;
+    weights.cheekSquintLeft = Math.max(
+      weights.cheekSquintLeft ?? 0,
+      (weights.mouthSmileLeft ?? 0) * 0.52,
+    );
+    weights.cheekSquintRight = Math.max(
+      weights.cheekSquintRight ?? 0,
+      (weights.mouthSmileRight ?? 0) * 0.52,
+    );
+    weights.gazeHorizontal = eyeX * eyesOpen;
+    weights.gazeVertical = eyeY * eyesOpen;
+    weights.headHorizontal = headX;
+    weights.headVertical = headY;
     for (const mesh of this.meshes) {
       const influences = mesh.morphTargetInfluences!;
       portraitChannels.forEach((channel, index) => {
-        const weight = this.life.weights[channel] ?? 0;
+        const weight = weights[channel] ?? 0;
         influences[index] =
           channel === "jawOpen" ? Math.max(0, weight - 0.02) : weight;
       });

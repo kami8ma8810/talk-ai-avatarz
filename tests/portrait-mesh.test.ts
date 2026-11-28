@@ -30,3 +30,82 @@ test("表情を変えても画像の四隅が固定される", () => {
     }
   }
 });
+
+test("瞳を同じ方向へ動かし、顔の向きは背景を固定して変形する", () => {
+  const { vertices, morphs } = buildPortraitMesh();
+  const eye = morphs[portraitChannels.indexOf("gazeHorizontal")];
+  const head = morphs[portraitChannels.indexOf("headHorizontal")];
+  const nearIris = (x: number) =>
+    vertices.findIndex(([px, py]) => px === x && py === 352);
+  assert.ok(eye[nearIris(690)][0] > 12);
+  assert.ok(eye[nearIris(843)][0] > 12);
+  assert.equal(
+    eye[vertices.findIndex(([x, y]) => x === 773 && y === 452)][0],
+    0,
+  );
+  assert.ok(
+    head[vertices.findIndex(([x, y]) => x === 773 && y === 452)][0] > 5,
+  );
+  assert.equal(
+    head[vertices.findIndex(([x, y]) => x === 300 && y === 452)][0],
+    0,
+  );
+});
+
+test("まばたきは左右それぞれのまぶたを閉じる方向に動かす", () => {
+  const { vertices, morphs } = buildPortraitMesh();
+  const leftBlink = morphs[portraitChannels.indexOf("eyeBlinkLeft")];
+  const index = (x: number, y: number) =>
+    vertices.findIndex(([px, py]) => px === x && py === y);
+  assert.ok(leftBlink[index(843, 340)][1] > 10);
+  assert.ok(leftBlink[index(843, 364)][1] < -8);
+  assert.equal(leftBlink[index(690, 340)][1], 0);
+});
+
+test("まばたきと斜めの視線を重ねても顔メッシュの三角形が裏返らない", () => {
+  const { vertices, morphs, indices } = buildPortraitMesh();
+  type Point = (typeof vertices)[number];
+  const area = ([ax, ay]: Point, [bx, by]: Point, [cx, cy]: Point) =>
+    (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+
+  for (const x of [-0.92, 0.92]) {
+    for (const y of [-0.65, 0.65]) {
+      for (const blink of [0, 0.55, 1]) {
+        const weights: Partial<
+          Record<(typeof portraitChannels)[number], number>
+        > = {
+          gazeHorizontal: x * (1 - blink),
+          gazeVertical: y * (1 - blink),
+          headHorizontal: x * 0.58,
+          headVertical: y * 0.52,
+          eyeBlinkLeft: blink,
+          eyeBlinkRight: blink,
+          eyeWideLeft: 0.12,
+          eyeWideRight: 0.12,
+          browInnerUp: 0.3,
+          browDownLeft: 0.12,
+          browDownRight: 0.12,
+          cheekSquintLeft: 0.2,
+          cheekSquintRight: 0.2,
+        };
+        const amounts = portraitChannels.map(
+          (channel) => weights[channel] ?? 0,
+        );
+        const deformed = vertices.map(([vx, vy], index): Point => {
+          for (const [i, amount] of amounts.entries()) {
+            vx += morphs[i][index][0] * amount;
+            vy += morphs[i][index][1] * amount;
+          }
+          return [vx, vy];
+        });
+        for (let i = 0; i < indices.length; i += 3) {
+          const [a, b, c] = indices.slice(i, i + 3);
+          assert.equal(
+            Math.sign(area(deformed[a], deformed[b], deformed[c])),
+            Math.sign(area(vertices[a], vertices[b], vertices[c])),
+          );
+        }
+      }
+    }
+  }
+});

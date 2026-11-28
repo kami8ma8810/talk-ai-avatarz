@@ -19,6 +19,16 @@ export const portraitChannels = [
   "browInnerUp",
   "browOuterUpLeft",
   "browOuterUpRight",
+  "browDownLeft",
+  "browDownRight",
+  "eyeWideLeft",
+  "eyeWideRight",
+  "cheekSquintLeft",
+  "cheekSquintRight",
+  "gazeHorizontal",
+  "gazeVertical",
+  "headHorizontal",
+  "headVertical",
 ] as const;
 
 type Point = [x: number, y: number];
@@ -60,6 +70,10 @@ function shift(channel: Channel, x: number, y: number, seam: Seam): Point {
   const side = channel.endsWith("Left") ? x >= 773 : x <= 773;
   const lower = seam === "lower";
   const corners = influence(Math.abs(x - 777) - 61, 47) * lipY;
+  const eyeX = x >= 773 ? 843 : 697;
+  const eyelid =
+    influence(Math.max(0, Math.abs(x - eyeX) - 15), 34) *
+    influence(Math.max(0, Math.abs(y - 352) - 17), 32);
 
   switch (channel) {
     case "jawOpen":
@@ -74,7 +88,7 @@ function shift(channel: Channel, x: number, y: number, seam: Seam): Point {
       return [side ? Math.sign(x - 777) * 24 * corners : 0, 0];
     case "mouthSmileLeft":
     case "mouthSmileRight":
-      return side ? [Math.sign(x - 777) * 10 * corners, -13 * corners] : [0, 0];
+      return side ? [Math.sign(x - 777) * 10 * corners, -17 * corners] : [0, 0];
     case "mouthUpperUpLeft":
     case "mouthUpperUpRight":
       return [0, !lower && side ? -24 * mouth : 0];
@@ -82,15 +96,39 @@ function shift(channel: Channel, x: number, y: number, seam: Seam): Point {
     case "mouthLowerDownRight":
       return [0, lower && side ? 22 * mouth : 0];
     case "eyeBlinkLeft":
-    case "eyeBlinkRight": {
-      const eyeX = channel === "eyeBlinkLeft" ? 843 : 697;
-      return [
-        0,
-        (352 - y) * 0.95 * influence(x - eyeX, 64) * influence(y - 352, 50),
-      ];
+    case "eyeBlinkRight":
+      return [0, side ? (354 - y) * 0.88 * eyelid : 0];
+    case "eyeWideLeft":
+    case "eyeWideRight":
+      return [0, side ? (y - 352) * 0.4 * eyelid : 0];
+    case "gazeHorizontal":
+      return [17 * influence(x - eyeX, 38) * influence(y - 351, 22), 0];
+    case "gazeVertical":
+      return [0, 13 * influence(x - eyeX, 37) * influence(y - 350, 25)];
+    case "headHorizontal": {
+      const head =
+        influence(Math.max(0, Math.abs(x - 773) - 94), 233) *
+        influence(Math.max(0, Math.abs(y - 331) - 205), 212);
+      return [(33 + (y - 365) * 0.045) * head, (x - 773) * 0.046 * head];
+    }
+    case "headVertical": {
+      const head =
+        influence(Math.max(0, Math.abs(x - 773) - 94), 233) *
+        influence(Math.max(0, Math.abs(y - 331) - 205), 212);
+      return [0, (22 + (y - 365) * 0.04) * head];
+    }
+    case "cheekSquintLeft":
+    case "cheekSquintRight": {
+      const cheekX = channel === "cheekSquintLeft" ? 875 : 675;
+      return [0, -23 * influence(x - cheekX, 79) * influence(y - 419, 70)];
+    }
+    case "browDownLeft":
+    case "browDownRight": {
+      const browX = channel === "browDownLeft" ? 813 : 727;
+      return [0, 17 * influence(x - browX, 67) * influence(y - 307, 33)];
     }
     case "browInnerUp":
-      return [0, -13 * influence(x - 774, 116) * influence(y - 305, 34)];
+      return [0, -20 * influence(x - 774, 116) * influence(y - 305, 34)];
     case "browOuterUpLeft":
     case "browOuterUpRight": {
       const browX = channel === "browOuterUpLeft" ? 863 : 680;
