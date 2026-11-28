@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <meta name="theme-color" content="#f6f3ee" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'"
+    />
+    <title>婚活会話の練習室</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="intro">
+        <h1>婚活会話の練習室</h1>
+        <p>
+          お見合いやデートで話したいことを、ChatGPT Live の音声で練習できます。
+        </p>
+      </header>
+
+      <div class="workspace">
+        <section class="setup" aria-labelledby="setup-heading">
+          <h2 id="setup-heading">練習を始める</h2>
+
+          <label for="scenario">会話の場面</label>
+          <select id="scenario"></select>
+          <p id="scenario-description" class="scenario-description"></p>
+
+          <ol class="instructions">
+            <li>場面のプロンプトをコピーし、ChatGPT の別タブで送信します。</li>
+            <li>
+              この画面で「タブ音声を共有」を押し、ChatGPT
+              のタブを音声付きで共有します。
+            </li>
+            <li>
+              Wav2ARKit の準備ができたら、ChatGPT で Live
+              を開始し、練習室に戻ります。
+            </li>
+          </ol>
+
+          <div class="setup-actions">
+            <button type="button" class="secondary" id="copy">
+              プロンプトをコピー
+            </button>
+            <a
+              href="https://chatgpt.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              >ChatGPT を開く ↗</a
+            >
+          </div>
+          <p id="copy-status" class="copy-status" role="status"></p>
+
+          <details>
+            <summary>プロンプトを見る</summary>
+            <p id="prompt" class="prompt"></p>
+          </details>
+          <p class="privacy">
+            このアプリは音声をこのブラウザ内で処理し、保存や送信を行いません。ChatGPT
+            の会話履歴は ChatGPT 側で管理されます。
+          </p>
+        </section>
+
+        <section class="studio" aria-label="アバターと音声共有">
+          <div class="stage">
+            <div class="portrait"></div>
+            <p id="avatar-status" class="avatar-status" role="status">
+              アバターを読み込んでいます
+            </p>
+            <span id="state" class="state" data-state="idle" role="status"
+              >待機中</span
+            >
+          </div>
+
+          <div class="studio-controls">
+            <div class="capture">
+              <button type="button" class="primary" id="capture" disabled>
+                タブ音声を共有
+              </button>
+              <p id="capture-status" role="status">
+                共有するタブで「タブの音声を共有」をオンにしてください。
+              </p>
+            </div>
+
+            <fieldset>
+              <legend>会話状態</legend>
+              <div class="modes">
+                <button type="button" data-mode="auto" aria-pressed="true">
+                  自動
+                </button>
+                <button
+                  type="button"
+                  data-mode="listening"
+                  aria-pressed="false"
+                >
+                  傾聴
+                </button>
+                <button type="button" data-mode="thinking" aria-pressed="false">
+                  思考
+                </button>
+                <button type="button" data-mode="speaking" aria-pressed="false">
+                  発話
+                </button>
+              </div>
+            </fieldset>
+
+            <details class="model">
+              <summary>アバターを変更</summary>
+              <label for="model">利用許諾を確認した ARKit 対応の GLB</label>
+              <input id="model" type="file" accept=".glb,model/gltf-binary" />
+            </details>
+          </div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

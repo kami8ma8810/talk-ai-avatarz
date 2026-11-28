@@ -1,0 +1,83 @@
+--- a/src/extract/wav2arkit.ts
++++ b/src/extract/wav2arkit.ts
+@@ -202 +202,3 @@
+-    try { hasData = (await fetch(base + file + '.data', { method: 'HEAD' })).ok; } catch { /* no data file */ }
++    if (file !== 'wav2arkit_int8.onnx') {
++      try { hasData = (await fetch(base + file + '.data', { method: 'HEAD' })).ok; } catch { /* no data file */ }
++    }
+--- a/src/render/glb.ts
++++ b/src/render/glb.ts
+@@ -17,0 +18,9 @@
++type HeadRotation = [pitch: number, yaw: number, roll: number];
++
++export type GlbConversationMotion = (
++  state: HeadState,
++  seconds: number,
++  weights: Record<string, number>,
++  rotation: HeadRotation,
++) => HeadRotation;
++
+@@ -18,0 +28,2 @@
++  /** Update expression weights and head rotation after the built-in animation advances. */
++  conversationMotion?: GlbConversationMotion;
+@@ -46,0 +58,7 @@
++  private headBone: THREE.Bone | null = null;
++  private readonly headRest = new THREE.Quaternion();
++  private readonly parentRest = new THREE.Quaternion();
++  private readonly inverseParentRest = new THREE.Quaternion();
++  private readonly headDelta = new THREE.Quaternion();
++  private readonly headAngles = new THREE.Euler(0, 0, 0, 'YXZ');
++  private readonly conversationMotion?: GlbConversationMotion;
+@@ -54 +72 @@
+-  private readonly opts: Required<Omit<GlbRendererOptions, keyof MouthOptions>>;
++  private readonly opts: Required<Omit<GlbRendererOptions, keyof MouthOptions | 'conversationMotion'>>;
+@@ -56,0 +75 @@
++    this.conversationMotion = opts.conversationMotion;
+@@ -108,0 +128 @@
++    const bones = new Map<string, THREE.Bone>();
+@@ -109,0 +130 @@
++      if (o instanceof THREE.Bone) bones.set(o.name.replace(/[^a-z]/gi, '').toLowerCase(), o);
+@@ -126,0 +148,8 @@
++    const neckBone = bones.get('mixamorigneck') ?? bones.get('neck');
++    this.headBone = neckBone ?? bones.get('mixamorighead') ?? bones.get('head') ?? null;
++    if (this.headBone) {
++      this.headRest.copy(this.headBone.quaternion);
++      this.headBone.parent?.getWorldQuaternion(this.parentRest.identity());
++      this.inverseParentRest.copy(this.parentRest).invert();
++    }
++    const neckHeight = neckBone?.getWorldPosition(new THREE.Vector3()).y;
+@@ -130,0 +160 @@
++    this.pivot.rotation.set(0, 0, 0);
+@@ -134 +164 @@
+-    this.frameCamera(box);
++    this.frameCamera(box, neckHeight);
+@@ -138 +168 @@
+-  private frameCamera(box: THREE.Box3): void {
++  private frameCamera(box: THREE.Box3, neckHeight?: number): void {
+@@ -140,3 +170,5 @@
+-    // The crown-to-chin span is roughly the top 55% of a bust export.
+-    const headH = size.y * 0.55;
+-    const target = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y - headH * 0.52, (box.min.z + box.max.z) / 2);
++    // The neck joint lets a full-body rig use the same portrait framing as a bust export.
++    const hasNeck = neckHeight !== undefined && neckHeight > box.min.y && neckHeight < box.max.y;
++    const headH = hasNeck ? box.max.y - neckHeight : size.y * 0.55;
++    const eyeHeight = box.max.y - headH * (hasNeck ? 0.55 : 0.52);
++    const target = new THREE.Vector3((box.min.x + box.max.x) / 2, eyeHeight, (box.min.z + box.max.z) / 2);
+@@ -186,0 +219,3 @@
++      const naturalRotation = this.life.neckPose(['head']).head;
++      const [pitch, yaw, roll] =
++        this.conversationMotion?.(this.life.state, this.life.t, w, naturalRotation) ?? naturalRotation;
+@@ -191,2 +226,9 @@
+-      const [pitch, yaw, roll] = this.life.neckPose(['head']).head;
+-      this.pivot.rotation.set(pitch, yaw, roll, 'YXZ');
++      if (this.headBone) {
++        // Convert the world-facing rotation into the joint's parent frame without losing its bind pose.
++        this.headAngles.set(pitch, yaw, roll);
++        this.headDelta.setFromEuler(this.headAngles);
++        this.headBone.quaternion.copy(this.inverseParentRest)
++          .multiply(this.headDelta).multiply(this.parentRest).multiply(this.headRest);
++      } else {
++        this.pivot.rotation.set(pitch, yaw, roll, 'YXZ');
++      }
+@@ -210,0 +253 @@
++    this.headBone = null;

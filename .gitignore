@@ -1,0 +1,9 @@
+node_modules/
+.deps/
+dist/
+public/runtime/
+test-results/
+*.glb
+*.onnx
+*.onnx.data
+!public/avatars/japanese-woman.glb
