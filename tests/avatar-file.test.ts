@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { verifyAvatarFile } from "../src/avatar-file.ts";
 
-test("既定アバターは首ボーンと顔のターゲットを持つ自己完結型GLB", async () => {
+test("比較用の3Dアバターは首ボーンと顔のターゲットを持つ自己完結型GLB", async () => {
   const bytes = await readFile(
     new URL("../public/avatars/japanese-woman.glb", import.meta.url),
   );

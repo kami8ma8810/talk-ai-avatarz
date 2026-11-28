@@ -20,6 +20,7 @@ const modeButtons = [
 ];
 const state = new ConversationState();
 const silence = createFrame();
+const show3d = new URLSearchParams(location.search).get("avatar") === "3d";
 
 const stateNames = {
   idle: "待機中",
@@ -115,16 +116,22 @@ async function loadAvatar(file?: File): Promise<void> {
       "aria-label",
       file ? "選択したアバター" : "正面を向いた日本人女性のアバター",
     );
-    const { GlbRenderer } = await import("@avatarz/render/glb");
-    candidate = new GlbRenderer({
-      headFill: file ? 0.55 : 0.68,
-      pixelRatioCap: 1.5,
-      conversationMotion: createAvatarGaze(),
-    });
-    candidate.mount(canvas);
-    await candidate.setAvatar(
-      fileUrl ?? `${import.meta.env.BASE_URL}avatars/japanese-woman.glb`,
-    );
+    const assetBase = `${import.meta.env.BASE_URL}avatars/`;
+    if (fileUrl || show3d) {
+      const { GlbRenderer } = await import("@avatarz/render/glb");
+      candidate = new GlbRenderer({
+        headFill: fileUrl ? 0.55 : 0.68,
+        pixelRatioCap: 1.5,
+        conversationMotion: createAvatarGaze(),
+      });
+      candidate.mount(canvas);
+      await candidate.setAvatar(fileUrl ?? `${assetBase}japanese-woman.glb`);
+    } else {
+      const { PortraitRenderer } = await import("./portrait-renderer");
+      candidate = new PortraitRenderer();
+      candidate.mount(canvas);
+      await candidate.setAvatar(`${assetBase}japanese-woman.jpg`);
+    }
     candidate.setState(displayedState);
     renderer?.dispose();
     portrait.replaceChildren(canvas);
