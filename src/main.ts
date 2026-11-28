@@ -1,5 +1,4 @@
-import type { GlbRenderer } from "@avatarz/render/glb";
-import { createFrame } from "@avatarz/types";
+import { createFrame, type Renderer } from "@avatarz/types";
 import { verifyAvatarFile } from "./avatar-file";
 import { ConversationState, type ConversationMode } from "./conversation";
 import { scenarios } from "./scenarios";
@@ -7,7 +6,7 @@ import { captureTab, stopTracks } from "./tab-capture";
 import type { VoiceInput } from "./voice";
 import "./style.css";
 
-const canvas = document.querySelector<HTMLCanvasElement>("#avatar")!;
+const portrait = document.querySelector<HTMLDivElement>(".portrait")!;
 const avatarStatus =
   document.querySelector<HTMLParagraphElement>("#avatar-status")!;
 const captureButton = document.querySelector<HTMLButtonElement>("#capture")!;
@@ -28,7 +27,8 @@ const stateNames = {
   speaking: "発話",
 } as const;
 
-let renderer: GlbRenderer | undefined;
+let renderer: Renderer | undefined;
+let displayedState: keyof typeof stateNames = "idle";
 let voice: VoiceInput | undefined;
 let stream: MediaStream | undefined;
 let phase: "idle" | "picker" | "loading" | "active" = "idle";
@@ -45,7 +45,8 @@ function renderControls(): void {
 }
 
 function showState(next: keyof typeof stateNames): void {
-  if (stateLabel.dataset.state === next) return;
+  if (displayedState === next) return;
+  displayedState = next;
   stateLabel.dataset.state = next;
   stateLabel.textContent = stateNames[next];
   renderer?.setState(next);
@@ -101,23 +102,34 @@ async function loadAvatar(file?: File): Promise<void> {
   renderControls();
   avatarStatus.textContent = "アバターを読み込んでいます";
   let fileUrl: string | undefined;
+  let candidate: Renderer | undefined;
   try {
     if (file) {
       await verifyAvatarFile(file);
       fileUrl = URL.createObjectURL(file);
     }
-    if (!renderer) {
-      const { GlbRenderer } = await import("@avatarz/render/glb");
-      const candidate = new GlbRenderer({ pixelRatioCap: 1.5 });
-      candidate.mount(canvas);
-      renderer = candidate;
-    }
-    await renderer.setAvatar(
-      fileUrl ?? `${import.meta.env.BASE_URL}runtime/ananya.glb`,
-      file
-        ? undefined
-        : { focusFromTop: 0.14, viewHeight: 0.29, neckFromTop: 0.18 },
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute(
+      "aria-label",
+      file ? "選択したアバター" : "正面を向いた日本人女性のアバター",
     );
+    if (file) {
+      const { GlbRenderer } = await import("@avatarz/render/glb");
+      candidate = new GlbRenderer({ pixelRatioCap: 1.5 });
+    } else {
+      const { PortraitRenderer } = await import("./portrait-renderer");
+      candidate = new PortraitRenderer();
+    }
+    candidate.mount(canvas);
+    await candidate.setAvatar(
+      fileUrl ?? `${import.meta.env.BASE_URL}avatars/japanese-woman.jpg`,
+    );
+    candidate.setState(displayedState);
+    renderer?.dispose();
+    portrait.replaceChildren(canvas);
+    renderer = candidate;
+    candidate = undefined;
     avatarStatus.textContent = "";
     modelReady = true;
     if (!animationFrame) animationFrame = requestAnimationFrame(draw);
@@ -126,8 +138,9 @@ async function loadAvatar(file?: File): Promise<void> {
       ? error instanceof Error && error.message.includes("選んでください")
         ? error.message
         : "GLB を読み込めませんでした。"
-      : "既定のアバターを読み込めませんでした。npm run setup を実行するか、GLB を選んでください。";
+      : "既定のアバターを読み込めませんでした。再読み込みするか、GLB を選んでください。";
   } finally {
+    candidate?.dispose();
     if (fileUrl) URL.revokeObjectURL(fileUrl);
     avatarLoading = false;
     renderControls();

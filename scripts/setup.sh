@@ -4,10 +4,12 @@ cd "$(dirname "$0")/.."
 
 avatarz_revision=54dcccf96f3d73aa58474c51c3417bae484e577c
 wav_revision=48b7d27a147d4dfcce4c8225b11209ce4cd76e05
-avatar_revision=fc1398c2f8ba600c3676a5277684ed4f3e2731d7
 runtime_dir=public/runtime
 sources_dir=.deps
 avatarz_dir="$sources_dir/avatarz"
+patch_digest=$(shasum -a 256 patches/avatarz.patch | cut -d ' ' -f 1)
+source_version="$avatarz_revision-$patch_digest"
+source_marker="$avatarz_dir/source-version"
 
 mkdir -p "$sources_dir" "$runtime_dir"
 staging_dir=$(mktemp -d "$sources_dir/setup.XXXXXX")
@@ -19,20 +21,21 @@ download_checked() {
   printf '%s  %s\n' "$3" "$2" | shasum -a 256 --check --status
 }
 
-if [ ! -f "$avatarz_dir/$avatarz_revision" ]; then
+if [ ! -f "$source_marker" ] || [ "$(cat "$source_marker")" != "$source_version" ]; then
   git init --quiet "$staging_dir/upstream"
   git -C "$staging_dir/upstream" fetch --quiet --depth=1 https://github.com/payner35/avatarz.git "$avatarz_revision"
   mkdir -p "$avatarz_dir"
   git -C "$staging_dir/upstream" archive "$avatarz_revision" src tools/quantize.py | tar -xf - -C "$avatarz_dir"
   patch --silent --directory "$avatarz_dir" --strip 1 < patches/avatarz.patch
-  touch "$avatarz_dir/$avatarz_revision"
+  printf '%s\n' "$source_version" > "$source_marker"
 fi
 
-if [ ! -f "$runtime_dir/ananya.glb" ]; then
-  echo "MIT ライセンスの既定アバターを取得します。"
-  download_checked "https://raw.githubusercontent.com/927tanmay/react-ai-voice-avatar/$avatar_revision/assets/avatars/ananya.glb" \
-    "$staging_dir/ananya.glb" da87409e17292434ce468113888e40e1ce2259ccfe27214a775f8b1cd58066dd
-  mv "$staging_dir/ananya.glb" "$runtime_dir/"
+# 前版で取得した既定モデルを退避し、ビルドに含めない。
+legacy_avatar="$runtime_dir/ananya.glb"
+if [ -f "$legacy_avatar" ] && printf '%s  %s\n' \
+  da87409e17292434ce468113888e40e1ce2259ccfe27214a775f8b1cd58066dd "$legacy_avatar" | shasum -a 256 --check --status; then
+  legacy_archive=$(mktemp -d "$sources_dir/legacy-avatar.XXXXXX")
+  mv "$legacy_avatar" "$legacy_archive/ananya.glb"
 fi
 
 if [ ! -f "$runtime_dir/wav2arkit_int8.onnx" ]; then

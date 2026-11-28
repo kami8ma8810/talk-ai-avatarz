@@ -1,6 +1,6 @@
 # 婚活会話の練習室
 
-Chrome の別タブで ChatGPT Live を使い、正面の女性アバターと会話を練習するローカルアプリです。初対面のお見合い、2回目のカフェ、価値観について話す場面のプロンプトを用意しています。
+Chrome の別タブで ChatGPT Live を使い、正面の日本人女性アバターと会話を練習するローカルアプリです。初対面のお見合い、2回目のカフェ、価値観について話す場面のプロンプトを用意しています。
 
 ## セットアップ
 
@@ -12,7 +12,7 @@ npm run setup
 npm run dev
 ```
 
-Chrome で [http://127.0.0.1:5173](http://127.0.0.1:5173) を開きます。初回セットアップ時に、公式の Wav2ARKit 重みを約 400 MB ダウンロードし、Avatarz のスクリプトで約 101 MB に量子化します。量子化中は一時領域を含め 1 GB 以上の空きが必要です。生成したモデル、既定アバター、WASM は `public/runtime/` に置かれます。アプリ起動後は同じローカルサーバーから読み込みます。
+Chrome で [http://127.0.0.1:5173](http://127.0.0.1:5173) を開きます。初回セットアップ時に、公式の Wav2ARKit 重みを約 400 MB ダウンロードし、Avatarz のスクリプトで約 101 MB に量子化します。量子化中は一時領域を含め 1 GB 以上の空きが必要です。生成した推論モデルと WASM は `public/runtime/` に置かれます。アプリ起動後は同じローカルサーバーから読み込みます。
 
 ## 練習する
 
@@ -29,13 +29,13 @@ ChatGPT が応答していて口が動かない場合は、共有先が ChatGPT 
 
 「アバターを変更」から、利用許諾を確認した GLB を選べます。正面が +Z を向いた胸から上のモデルを使い、テクスチャとメッシュをファイルに埋め込みます。顎、口、目の動きを再現するには 52 個の ARKit ブレンドシェイプを備えたモデルが適しています。
 
-| 対象                     | 出典・扱い                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 既定の女性モデル         | [Microsoft Rocketbox の Female_Adult_07](https://github.com/microsoft/Microsoft-Rocketbox) を [react-ai-voice-avatar が GLB に変換した Ananya](https://github.com/927tanmay/react-ai-voice-avatar/blob/fc1398c2f8ba600c3676a5277684ed4f3e2731d7/assets/avatars/LICENSE.md)。両者の MIT ライセンスを添付し、セットアップ時に固定版を取得します。写真を基にしたテクスチャを持つ 3D モデルです。               |
-| より写実的な差し替え候補 | [FaceNinja の Real-life detail サンプル](https://faceninja.net/samples) に女性モデル S-11 などがあります。配布元のサイトで無料アカウントを使い、GLB · ARKit を取得します。公式の[サンプルライセンス](https://faceninja.net/docs/#free-sample-heads)は個人・商用利用を認めています。生のファイルの再配布は禁止されているため、各自のブラウザで読み込みます。                                                 |
-| Avatarz                  | [payner35/avatarz](https://github.com/payner35/avatarz/tree/54dcccf96f3d73aa58474c51c3417bae484e577c) の MIT ソースを固定リビジョンで取得し、GLB レンダラーと Wav2ARKit 抽出器を使います。同梱の差分で全身モデルを胸上にフレーミングし、自己完結型 int8 モデルを外部重みファイルの探索なしで読み込みます。Jane などのサンプルはモデルの配布条件が明記されておらず、セットアップの取得対象から外しています。 |
-| Wav2ARKit                | [myned-ai/wav2arkit_cpu](https://huggingface.co/myned-ai/wav2arkit_cpu/tree/48b7d27a147d4dfcce4c8225b11209ce4cd76e05)、Apache-2.0。Avatarz の量子化スクリプトで int8 に変換して利用します。                                                                                                                                                                                                                 |
-| 実行ライブラリ           | [ONNX Runtime Web](https://onnxruntime.ai/docs/get-started/with-javascript/web.html) と [Three.js](https://github.com/mrdoob/three.js) は MIT。ライセンス原文は `public/licenses/` にあります。                                                                                                                                                                                                             |
+| 対象                | 出典・扱い                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 既定の日本人女性    | このアプリのために生成した、実在しない成人の肖像です。肖像をテクスチャにした正面固定のメッシュを、Avatarz の表情制御と Wav2ARKit の出力で変形させます。画像はリポジトリに含まれ、実行中に画像生成サービスへの接続はありません。                                                                                                                                                               |
+| 差し替え用 GLB の例 | [FaceNinja の Real-life detail サンプル](https://faceninja.net/samples) に女性モデル S-11 などがあります。配布元のサイトで無料アカウントを使い、GLB · ARKit を取得します。公式の[サンプルライセンス](https://faceninja.net/docs/#free-sample-heads)は個人・商用利用を認めています。生のファイルの再配布は禁止されているため、各自のブラウザで読み込みます。                                   |
+| Avatarz             | [payner35/avatarz](https://github.com/payner35/avatarz/tree/54dcccf96f3d73aa58474c51c3417bae484e577c) の MIT ソースを固定リビジョンで取得し、表情制御、差し替え用 GLB レンダラー、Wav2ARKit 抽出器を使います。同梱の差分で自己完結型 int8 モデルを外部重みファイルの探索なしで読み込みます。Jane などのサンプルはモデルの配布条件が明記されておらず、セットアップの取得対象から外しています。 |
+| Wav2ARKit           | [myned-ai/wav2arkit_cpu](https://huggingface.co/myned-ai/wav2arkit_cpu/tree/48b7d27a147d4dfcce4c8225b11209ce4cd76e05)、Apache-2.0。Avatarz の量子化スクリプトで int8 に変換して利用します。                                                                                                                                                                                                   |
+| 実行ライブラリ      | [ONNX Runtime Web](https://onnxruntime.ai/docs/get-started/with-javascript/web.html) と [Three.js](https://github.com/mrdoob/three.js) は MIT。ライセンス原文は `public/licenses/` にあります。                                                                                                                                                                                               |
 
 ## 音声とプライバシー
 
@@ -52,7 +52,7 @@ npm test
 npm run build
 ```
 
-ビルドしたアプリを Apple Silicon Mac の Chrome で検証するには、2つのターミナルで次を実行します。Chrome と macOS の合成音声コマンド `say` を使います。合成音声はテスト専用の一時ファイルに生成し、終了時に削除します。
+ビルドしたアプリを Apple Silicon Mac の Chrome で検証するには、2つのターミナルで次を実行します。Chrome と macOS の合成音声コマンド `say` の日本語音声 Kyoko を使います。別の日本語音声を使う場合は `TEST_SAY_VOICE` で指定できます。合成音声はテスト専用の一時ファイルに生成し、終了時に削除します。
 
 ```sh
 npm run preview -- --port 4178 --strictPort

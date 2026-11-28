@@ -13,11 +13,13 @@ let browser;
 try {
   const wav = join(fixture, "fixture.wav");
   execFileSync("say", [
+    "-v",
+    process.env.TEST_SAY_VOICE ?? "Kyoko",
     "-o",
     wav,
     "--file-format=WAVE",
     "--data-format=LEI16@22050",
-    "Hello. It is nice to meet you. What do you like to do on your days off?",
+    "はじめまして。お会いできてうれしいです。お休みの日は、どんなことをして過ごしますか？",
   ]);
   const audio = await readFile(wav);
   browser = await chromium.launch({
@@ -47,11 +49,22 @@ try {
 
   const app = await context.newPage();
   await app.addInitScript(() => {
+    const getDisplayMedia = navigator.mediaDevices.getDisplayMedia.bind(
+      navigator.mediaDevices,
+    );
+    navigator.mediaDevices.getDisplayMedia = async (options) => {
+      try {
+        return await getDisplayMedia(options);
+      } catch (error) {
+        window.captureError = `${error.name}: ${error.message}`;
+        throw error;
+      }
+    };
     const gl = WebGL2RenderingContext.prototype;
     const getLocation = gl.getUniformLocation;
     const setFloats = gl.uniform1fv;
     const morphLocations = new WeakSet();
-    const jawIndex = 39; // Ananya の 15 viseme と 24 個の先行 ARKit チャンネルの次。
+    const jawIndex = 0; // 既定の肖像メッシュの最初の変形チャンネル。
     window.maxJaw = 0;
     gl.getUniformLocation = function (program, name) {
       const location = getLocation.call(this, program, name);
@@ -88,6 +101,9 @@ try {
   );
   if (process.env.SCREENSHOT)
     await app.screenshot({ path: process.env.SCREENSHOT, fullPage: true });
+  await app
+    .getByRole("img", { name: "正面を向いた日本人女性のアバター" })
+    .waitFor();
   await app.locator("#scenario").selectOption({ index: 1 });
   await app.getByRole("button", { name: "プロンプトをコピー" }).click();
   assert.match(
@@ -108,6 +124,7 @@ try {
       timeout: 30000,
     },
   );
+  await app.bringToFront();
   await start.click();
   try {
     await Promise.all([
@@ -119,7 +136,7 @@ try {
     ]);
   } catch (error) {
     throw new Error(
-      `共有の状態: ${await app.locator("#capture-status").textContent()} / ${errors.join(" | ")}`,
+      `共有の状態: ${await app.locator("#capture-status").textContent()} / ${await app.evaluate(() => window.captureError ?? "")} / ${errors.join(" | ")}`,
       { cause: error },
     );
   }
@@ -137,6 +154,11 @@ try {
   await app.waitForFunction(() => window.maxJaw > 0.08, undefined, {
     timeout: 12000,
   });
+  if (process.env.SPEAKING_SCREENSHOT)
+    await app.screenshot({
+      path: process.env.SPEAKING_SCREENSHOT,
+      fullPage: true,
+    });
   assert.equal(
     await app
       .getByRole("button", { name: "自動", exact: true })
@@ -158,9 +180,13 @@ try {
   await app
     .getByText("Chrome でタブ共有が終了しました。")
     .waitFor({ timeout: 12000 });
+  if (process.env.GLB_FIXTURE) {
+    await app.locator("#model").setInputFiles(process.env.GLB_FIXTURE);
+    await app.getByRole("img", { name: "選択したアバター" }).waitFor();
+  }
   assert.deepEqual(errors, []);
   console.log(
-    `Chrome ${browser.version()}: 女性モデル表示、別タブ音声、Wav2ARKit の顎の変形、3 状態、共有終了と再接続を確認`,
+    `Chrome ${browser.version()}: 日本人女性アバター表示、別タブ音声、Wav2ARKit の顎の変形、3 状態、共有終了と再接続を確認`,
   );
 } finally {
   await browser?.close();
