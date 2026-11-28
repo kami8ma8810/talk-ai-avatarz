@@ -36,6 +36,22 @@ const messages: Record<CaptureProblem, string> = {
   "no-audio": "「タブの音声を共有」をオンにしてから、共有を開始してください。",
 };
 
+export function describeCaptureFailure(error: unknown): string {
+  if (error instanceof DOMException) {
+    switch (error.name) {
+      case "InvalidStateError":
+        return "練習室のタブを前面に出し、もう一度「タブ音声を共有」を押してください。";
+      case "NotAllowedError":
+        return "共有を開始できませんでした。Chrome の共有画面で選択し直してください。";
+      default:
+        return "タブを共有できませんでした。Chrome の権限と共有設定を確認してください。";
+    }
+  }
+  return error instanceof Error
+    ? error.message
+    : "タブを共有できませんでした。";
+}
+
 export function stopTracks(stream: MediaStream): void {
   stream.getTracks().forEach((track) => track.stop());
 }

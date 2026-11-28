@@ -2,7 +2,7 @@ import { createFrame, type Renderer } from "@avatarz/types";
 import { verifyAvatarFile } from "./avatar-file";
 import { ConversationState, type ConversationMode } from "./conversation";
 import { scenarios } from "./scenarios";
-import { captureTab, stopTracks } from "./tab-capture";
+import { captureTab, describeCaptureFailure, stopTracks } from "./tab-capture";
 import type { VoiceInput } from "./voice";
 import "./style.css";
 
@@ -174,17 +174,7 @@ async function startSharing(): Promise<void> {
   try {
     capture = await captureTab();
   } catch (error) {
-    const cancelled =
-      error instanceof DOMException && error.name === "NotAllowedError";
-    endSharing(
-      cancelled
-        ? "共有を開始できませんでした。Chrome の共有画面で選択し直してください。"
-        : error instanceof DOMException
-          ? "タブを共有できませんでした。Chrome の権限と共有設定を確認してください。"
-          : error instanceof Error
-            ? error.message
-            : "タブを共有できませんでした。",
-    );
+    endSharing(describeCaptureFailure(error));
     return;
   }
 
@@ -207,7 +197,8 @@ async function startSharing(): Promise<void> {
     return;
   }
 
-  captureStatus.textContent = "Wav2ARKit を準備しています。";
+  captureStatus.textContent =
+    "Wav2ARKit を準備しています。準備ができたら ChatGPT で Live を開始してください。";
   try {
     const { VoiceInput } = await import("./voice");
     if (stream !== capture.stream) return;
